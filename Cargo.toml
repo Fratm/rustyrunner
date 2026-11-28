@@ -6,8 +6,8 @@ description = "A Lode Runner-style platform puzzle game with a built-in level ed
 license = "MIT"
 
 [dependencies]
-# Audio is off, so Linux builds don't need ALSA headers.
-macroquad = { version = "0.4", default-features = false }
+# The "audio" feature needs the ALSA dev headers on Linux.
+macroquad = { version = "0.4", features = ["audio"] }
 
 # Keep the game fast even in debug builds.
 [profile.dev.package."*"]

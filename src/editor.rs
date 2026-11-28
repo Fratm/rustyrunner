@@ -75,6 +75,11 @@ impl Editor {
         }
     }
 
+    /// True while the user is typing a level name (so hotkeys are off).
+    pub fn is_typing(&self) -> bool {
+        self.renaming
+    }
+
     pub fn set_msg(&mut self, m: impl Into<String>) {
         self.msg = m.into();
         self.msg_t = 4.0;

@@ -5,12 +5,14 @@ mod draw;
 mod editor;
 mod game;
 mod level;
+mod sfx;
 
 use draw::{banner, rgb, View, PLAY_H, VH, VW};
 use editor::{Editor, EditorAction};
 use game::{Game, Input, Outcome};
 use level::{Level, Tile};
 use macroquad::prelude::*;
+use sfx::{Sfx, Sounds};
 use std::path::PathBuf;
 
 const START_LIVES: u32 = 5;
@@ -74,7 +76,7 @@ fn confirm_pressed() -> bool {
     is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::KpEnter) || is_key_pressed(KeyCode::Space)
 }
 
-fn draw_play(v: &View, s: &Session, time: f32) {
+fn draw_play(v: &View, s: &Session, time: f32, muted: bool) {
     draw::draw_game(v, &s.game, time);
     let g = &s.game;
     let idx = s.index.min(s.levels.len() - 1);
@@ -97,12 +99,16 @@ fn draw_play(v: &View, s: &Session, time: f32) {
     );
     v.text(&format!("LEVEL {:02}  {}", idx + 1, s.levels[idx].name), 450.0, PLAY_H + 27.0, 24.0, rgb(130, 200, 255));
     v.text(
-        "Arrows/WASD move    Z or Q dig left    X or E dig right    P pause    R restart (costs a man)    Esc menu",
+        "Arrows/WASD move   Z or Q dig left   X or E dig right   P pause   R restart (costs a man)   M sound   Esc menu",
         12.0,
         PLAY_H + 52.0,
         14.0,
         rgb(160, 160, 185),
     );
+
+    if muted {
+        v.text("SOUND OFF", VW - 90.0, PLAY_H + 52.0, 14.0, rgb(255, 140, 140));
+    }
 
     if s.paused {
         banner(v, "PAUSED  -  press P to continue", PLAY_H / 2.0, 34.0, WHITE);
@@ -119,7 +125,8 @@ fn draw_play(v: &View, s: &Session, time: f32) {
     }
 }
 
-fn draw_menu(v: &View, sel: usize, start: usize, classic: &[Level], custom: usize, time: f32, msg: &str) {
+#[allow(clippy::too_many_arguments)]
+fn draw_menu(v: &View, sel: usize, start: usize, classic: &[Level], custom: usize, time: f32, msg: &str, muted: bool) {
     draw::draw_level(v, &classic[start], time, false);
     v.rect(0.0, 0.0, VW, VH, Color::new(0.0, 0.0, 0.0, 0.78));
 
@@ -148,13 +155,16 @@ fn draw_menu(v: &View, sel: usize, start: usize, classic: &[Level], custom: usiz
         "Collect every piece of gold, then climb the escape ladder to the top of the screen.",
         "Arrows / WASD: move and climb      Z or Q: dig left      X or E: dig right",
         "Dig holes to trap guards. Holes refill after a few seconds - don't be inside!",
-        "Up/Down: choose    Left/Right: pick starting level    Enter: go    Esc: quit",
+        "Up/Down: choose    Left/Right: pick starting level    Enter: go    M: sound on/off    Esc: quit",
     ];
     for (i, h) in help.iter().enumerate() {
         v.text_center(h, VW / 2.0, 470.0 + i as f32 * 24.0, 18.0, rgb(170, 170, 200));
     }
     if !msg.is_empty() {
         banner(v, msg, 205.0, 20.0, rgb(255, 140, 140));
+    }
+    if muted {
+        v.text("SOUND OFF", VW - 110.0, 24.0, 18.0, rgb(255, 140, 140));
     }
 }
 
@@ -169,6 +179,7 @@ async fn main() {
     let mut menu_msg = String::new();
     let mut time = 0.0f32;
     rand::srand(macroquad::miniquad::date::now() as u64);
+    let mut sounds = Sounds::load().await;
 
     'main: loop {
         let dt = get_frame_time().min(1.0 / 20.0);
@@ -176,27 +187,36 @@ async fn main() {
         let v = View::compute();
         clear_background(BLACK);
         let mut next: Option<Screen> = None;
+        let typing = matches!(screen, Screen::Editor) && editor.is_typing();
+        if is_key_pressed(KeyCode::M) && !typing {
+            sounds.muted = !sounds.muted;
+        }
 
         match &mut screen {
             Screen::Menu => {
                 if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) {
                     sel = (sel + 3) % 4;
                     menu_msg.clear();
+                    sounds.play(Sfx::Menu);
                 }
                 if is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S) {
                     sel = (sel + 1) % 4;
                     menu_msg.clear();
+                    sounds.play(Sfx::Menu);
                 }
                 if sel == 0 {
                     let n = classic.len();
                     if is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::A) {
                         start = (start + n - 1) % n;
+                        sounds.play(Sfx::Menu);
                     }
                     if is_key_pressed(KeyCode::Right) || is_key_pressed(KeyCode::D) {
                         start = (start + 1) % n;
+                        sounds.play(Sfx::Menu);
                     }
                 }
                 if confirm_pressed() {
+                    sounds.play(Sfx::Menu);
                     match sel {
                         0 => next = Some(Screen::Play(Session::new(classic.clone(), start, false))),
                         1 => {
@@ -216,7 +236,7 @@ async fn main() {
                     break 'main;
                 }
                 let custom = editor.levels.iter().filter(|l| l.count(Tile::Player) == 1).count();
-                draw_menu(&v, sel, start, &classic, custom, time, &menu_msg);
+                draw_menu(&v, sel, start, &classic, custom, time, &menu_msg, sounds.muted);
             }
 
             Screen::Play(s) => {
@@ -234,6 +254,9 @@ async fn main() {
                 if !s.paused && next.is_none() {
                     let out = s.game.update(dt, &input);
                     s.score += s.game.take_points();
+                    for e in s.game.events.drain(..) {
+                        sounds.play(e);
+                    }
                     if s.game.revealed && !s.was_revealed {
                         s.was_revealed = true;
                         s.banner = 3.0;
@@ -269,7 +292,7 @@ async fn main() {
                         Outcome::Running => {}
                     }
                 }
-                draw_play(&v, s, time);
+                draw_play(&v, s, time, sounds.muted);
             }
 
             Screen::Editor => {

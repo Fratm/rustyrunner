@@ -4,7 +4,7 @@ A Lode Runner-style platform puzzle game written in Rust. It comes with 12 built
 
 Run along brick floors, climb ladders and hand-over-hand along ropes. Collect every bar of gold while the guards chase you. Burn holes in the brick to trap guards, or to dig your way down to gold you can't otherwise reach. When the last bar is gone, the hidden escape ladders appear. Climb to the top row to finish the level.
 
-All graphics are drawn with plain shapes, so there are no asset files to ship. The levels are compiled into the binary.
+All graphics are drawn with plain shapes, and the sound effects are synthesized when the game starts. So there are no asset files to ship, and the levels are compiled into the binary.
 
 ## Building
 
@@ -14,12 +14,19 @@ You need a Rust toolchain (https://rustup.rs). Then:
 cargo run --release
 ```
 
-The only dependency is [macroquad](https://github.com/not-fl3/macroquad), which runs on Linux, Windows and macOS. Audio is turned off, so no ALSA headers are needed.
+The only dependency is [macroquad](https://github.com/not-fl3/macroquad), which runs on Linux, Windows and macOS. Its `audio` feature is turned on for sound.
 
-**Linux:** at runtime macroquad loads `libX11`, `libXi` and `libGL`, which any desktop already has. It runs under Wayland through XWayland. If a minimal system complains at build time:
+**Linux requirement: ALSA development files.** Sound goes through ALSA (PipeWire and PulseAudio provide an ALSA device too), and the build links against `libasound`. Without the dev package, the build stops with a linker error mentioning `-lasound`:
+
+- Fedora / Rocky / Alma: `sudo dnf install alsa-lib-devel`
+- Debian / Ubuntu: `sudo apt install libasound2-dev`
+
+At runtime, macroquad also loads `libX11`, `libXi` and `libGL`, which any desktop already has. It runs under Wayland through XWayland. If a minimal system complains about those at build time:
 
 - Fedora / Rocky / Alma: `sudo dnf install libX11-devel libXi-devel mesa-libGL-devel`
 - Debian / Ubuntu: `sudo apt install libx11-dev libxi-dev libgl1-mesa-dev`
+
+If the machine has no sound device (over SSH with X forwarding, say), ALSA prints some errors at startup and the game runs silently.
 
 **Windows / macOS:** `cargo build --release` on that machine. To cross-compile a Windows .exe from Linux:
 
@@ -29,7 +36,9 @@ sudo dnf install mingw64-gcc        # or: apt install gcc-mingw-w64-x86-64
 cargo build --release --target x86_64-pc-windows-gnu
 ```
 
-Run the tests (they check that every built-in level is winnable on paper, and do a random-input smoke run on each):
+Windows and macOS use their own audio systems, so nothing extra is needed there.
+
+Run the tests (they check that every built-in level is winnable on paper, do a random-input smoke run on each, and sanity-check the generated sounds):
 
 ```sh
 cargo test --release
@@ -43,6 +52,7 @@ cargo test --release
 | Dig down-left | Z or Q |
 | Dig down-right | X or E |
 | Pause | P |
+| Sound on/off | M |
 | Restart level (costs a man) | R |
 | Back to menu | Esc |
 
@@ -99,4 +109,5 @@ The built-in levels are in `levels/classic.txt` and compiled in with `include_st
 - `src/game.rs`: simulation: movement, digging, holes, gold, and guard AI (a breadth-first search toward the player)
 - `src/draw.rs`: all rendering, scaled to fit any window size
 - `src/editor.rs`: the level editor
+- `src/sfx.rs`: sound effects, synthesized at startup and encoded to WAV in memory
 - `src/main.rs`: menu, game session, lives and score

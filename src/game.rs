@@ -1,6 +1,7 @@
 //! Game simulation: movement, digging, holes, guards and their AI.
 
 use crate::level::{Level, Tile, H, W};
+use crate::sfx::Sfx;
 use macroquad::rand::gen_range;
 use std::collections::VecDeque;
 
@@ -187,6 +188,8 @@ pub struct Game {
     pub winning: Option<f32>,
     points: u32,
     pub time: f32,
+    /// Sound effects triggered since the last frame; drained by the caller.
+    pub events: Vec<Sfx>,
 }
 
 fn inb(x: i32, y: i32) -> bool {
@@ -226,8 +229,10 @@ impl Game {
             winning: None,
             points: 0,
             time: 0.0,
+            events: Vec::new(),
         };
         g.refresh_gold();
+        g.events.clear(); // a level with no gold starts revealed; no fanfare
         g
     }
 
@@ -334,6 +339,7 @@ impl Game {
     pub fn kill_player(&mut self) {
         if self.dying.is_none() && self.winning.is_none() {
             self.dying = Some(1.6);
+            self.events.push(Sfx::Death);
         }
     }
 
@@ -405,6 +411,7 @@ impl Game {
         {
             self.winning = Some(1.2);
             self.points += 1500;
+            self.events.push(Sfx::Win);
         }
         Outcome::Running
     }
@@ -412,6 +419,7 @@ impl Game {
     fn refresh_gold(&mut self) {
         if !self.revealed && self.gold_left() == 0 {
             self.revealed = true;
+            self.events.push(Sfx::Reveal);
         }
     }
 
@@ -420,6 +428,7 @@ impl Game {
         if self.tile(x, y) == Tile::Gold {
             self.tiles[y as usize][x as usize] = Tile::Empty;
             self.points += 250;
+            self.events.push(Sfx::Gold);
         }
         self.refresh_gold();
     }
@@ -438,6 +447,7 @@ impl Game {
         self.holes.push(Hole { x: tx, y: ty, phase: HolePhase::Digging, t: 0.0 });
         self.digging = DIG_TIME;
         self.player.facing = dir;
+        self.events.push(Sfx::Dig);
         true
     }
 
@@ -551,6 +561,7 @@ impl Game {
                 g.trapped = 0.0;
                 g.escape_hole = None;
                 self.points += 75;
+                self.events.push(Sfx::Crushed);
             }
         }
     }
@@ -656,6 +667,7 @@ impl Game {
             self.guards[i].trapped = TRAP_TIME;
             self.guards[i].m.falling = false;
             self.points += 75;
+            self.events.push(Sfx::Trapped);
             if self.guards[i].gold && y > 0 && self.tile(x, y - 1) == Tile::Empty {
                 self.tiles[(y - 1) as usize][x as usize] = Tile::Gold;
                 self.guards[i].gold = false;
@@ -755,13 +767,14 @@ impl Game {
             return;
         }
         let (px, py) = self.player.pos();
-        for g in &self.guards {
+        for i in 0..self.guards.len() {
+            let g = &self.guards[i];
             if !g.alive() {
                 continue;
             }
             let (gx, gy) = g.m.pos();
             if (px - gx).abs() < 0.7 && (py - gy).abs() < 0.7 {
-                self.dying = Some(1.6);
+                self.kill_player();
                 return;
             }
         }
@@ -815,6 +828,7 @@ mod tests {
         let dig = Input { dig_right: true, ..Default::default() };
         g.update(0.016, &dig);
         assert_eq!(g.holes.len(), 1);
+        assert_eq!(g.events, vec![Sfx::Dig]);
         assert_eq!((g.holes[0].x, g.holes[0].y), (6, 11));
         // Walk right into the hole and fall in.
         let right = Input { right: true, ..Default::default() };
@@ -829,6 +843,9 @@ mod tests {
         // Stay put until the hole fills: the player gets crushed.
         let mut died = false;
         for _ in 0..600 {
+            if g.events.contains(&Sfx::Death) {
+                assert!(g.dying.is_some());
+            }
             if g.update(0.016, &idle) == Outcome::Died {
                 died = true;
                 break;
