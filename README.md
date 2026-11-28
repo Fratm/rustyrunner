@@ -54,7 +54,7 @@ cargo test --release
 | Pause | P |
 | Sound on/off | M |
 | Restart level (costs a man) | R |
-| Back to menu | Esc |
+| End game (asks first, so your score can go on the board) | Esc |
 
 In the menu, use Left/Right on "Play Classic Levels" to start from any level.
 
@@ -69,6 +69,18 @@ In the menu, use Left/Right on "Play Classic Levels" to start from any level.
 - Each level you finish gives you an extra man.
 
 Scoring: 250 per gold bar, 75 for trapping a guard, 75 for a guard crushed in a refilled hole, 1500 per level.
+
+## High scores
+
+The top 10 scores are kept locally. When a game ends (out of men, all levels cleared, or you end it with Esc) and the score makes the top 10, you're asked for three initials. Type them, or use Up/Down to change a letter and Left/Right to move between letters, then press Enter. The board is under **High Scores** in the menu, and the best score is shown on the title screen. Games on your own levels count too, and the SET column shows whether a score came from the Classic levels or My Levels. Editor test runs never count.
+
+Scores are saved as a small tab-separated text file:
+
+- Linux: `$XDG_DATA_HOME/rusty-runner/scores.txt`, normally `~/.local/share/rusty-runner/scores.txt`
+- macOS: `~/Library/Application Support/RustyRunner/scores.txt`
+- Windows: `%APPDATA%\RustyRunner\scores.txt`
+
+Set `RUSTY_RUNNER_SCORES=/some/file` to use a different file, such as one shared by everyone on a machine. To reset the board, delete the file.
 
 ## Level editor
 
@@ -110,4 +122,5 @@ The built-in levels are in `levels/classic.txt` and compiled in with `include_st
 - `src/draw.rs`: all rendering, scaled to fit any window size
 - `src/editor.rs`: the level editor
 - `src/sfx.rs`: sound effects, synthesized at startup and encoded to WAV in memory
+- `src/scores.rs`: the top-10 leaderboard file
 - `src/main.rs`: menu, game session, lives and score

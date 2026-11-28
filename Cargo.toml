@@ -9,6 +9,10 @@ license = "MIT"
 # The "audio" feature needs the ALSA dev headers on Linux.
 macroquad = { version = "0.4", features = ["audio"] }
 
+# Local date for high-score entries (already pulled in by macroquad).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 # Keep the game fast even in debug builds.
 [profile.dev.package."*"]
 opt-level = 2
