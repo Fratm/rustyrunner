@@ -6,6 +6,9 @@ Run along brick floors, climb ladders and hand-over-hand along ropes. Collect ev
 
 All graphics are drawn with plain shapes, and the sound effects are synthesized when the game starts. So there are no asset files to ship, and the levels are compiled into the binary.
 
+<img width="1120" height="720" alt="lb(1)" src="https://github.com/user-attachments/assets/1fada509-8f27-47a3-bbc0-7cddc92823f3" />
+
+
 ## Building
 
 You need a Rust toolchain (https://rustup.rs). Then:
