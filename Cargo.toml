@@ -1,0 +1,19 @@
+[package]
+name = "rusty-runner"
+version = "0.1.0"
+edition = "2021"
+description = "A Lode Runner-style platform puzzle game with a built-in level editor"
+license = "MIT"
+
+[dependencies]
+# Audio is off, so Linux builds don't need ALSA headers.
+macroquad = { version = "0.4", default-features = false }
+
+# Keep the game fast even in debug builds.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
