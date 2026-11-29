@@ -126,4 +126,5 @@ The built-in levels are in `levels/classic.txt` and compiled in with `include_st
 - `src/editor.rs`: the level editor
 - `src/sfx.rs`: sound effects, synthesized at startup and encoded to WAV in memory
 - `src/scores.rs`: the top-10 leaderboard file
+- `vendor/miniquad/`: a patched copy of miniquad 0.4.11 (macroquad's windowing/graphics layer), used through `[patch.crates-io]` in `Cargo.toml`. It fixes a start-up crash on Windows/Wine drivers that don't provide `glVertexAttribDivisor` on the OpenGL 3.1 context miniquad requests. If you upgrade macroquad, check whether it still uses miniquad 0.4.11, and drop this copy once upstream fixes the bug.
 - `src/main.rs`: menu, game session, lives and score

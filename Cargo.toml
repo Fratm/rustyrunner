@@ -21,3 +21,10 @@ opt-level = 2
 opt-level = 3
 lto = "thin"
 strip = true
+
+# Local copy of miniquad 0.4.11 with one fix: don't assume instanced
+# rendering (glVertexAttribDivisor) on OpenGL 3.0-3.2 contexts. Without this
+# the game crashes at start-up on Windows/Wine drivers that strictly honour
+# the 3.1 context miniquad asks for. See vendor/miniquad/src/graphics/gl.rs.
+[patch.crates-io]
+miniquad = { path = "vendor/miniquad" }
